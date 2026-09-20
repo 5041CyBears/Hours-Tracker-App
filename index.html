@@ -5,19 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#980000">
     <title>5041 CyBear Robotics Hours Tracker</title>
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Droid+Sans:wght@400;700&family=Droid+Serif:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
   </head>
-
   <body class="hours-standalone">
     <header class="hours-site-header">
       <div class="hours-header-inner">
         <img class="hours-team-logo" src="assets/5041logo.png" alt="5041 CyBear Robotics logo">
         <div class="hours-header-copy">
-          <h1>5041 Time Clock</h1>
+          <span class="hours-team-name">5041 CyBear Robotics</span>
+          <h1>Hours Tracking</h1>
+          <p>Log. Review. Report.</p>
         </div>
       </div>
       <div class="hours-header-stripe" aria-hidden="true"></div>
@@ -25,131 +25,80 @@
 
     <main class="hours-site-main" id="main-content">
       <section class="docs-page-section hours-hero" id="overview">
-        <h1 class="docs-page-title">Hours Tracking</h1>
-        <p class="docs-lead">
-          Log robotics, outreach, service, and other approved program hours. 
-          Entries are saved to the connected hours record after your name and PIN are verified.
-        </p>
-
-        <div class="hours-page-actions" aria-label="Hours tracker actions">
-          <a class="resource-link resource-link-secondary" href="report.html">View Reports</a>
-          <button id="refreshBtn" class="resource-button resource-button-secondary" type="button">Refresh Entries</button>
+        <span class="resource-eyebrow">5041 CYBEAR ROBOTICS • PROGRAM OPERATIONS</span>
+        <h1 class="docs-page-title">Hours Tracker</h1>
+        <p class="docs-lead">Log approved program hours. Public reporting shows overall participation and program-wide activity totals without exposing individual activity details.</p>
+        <div class="hours-page-actions">
+          <a class="resource-link resource-link-secondary" href="report.html">Public Hours Dashboard</a>
+          <a class="resource-link resource-link-secondary" href="admin.html">Admin Login</a>
         </div>
       </section>
 
-      <div class="hours-content-grid">
-        <section class="docs-page-section resource-section hours-form-section" id="log-hours">
-          <div class="resource-section-heading">
-            <div>
-              <span class="resource-section-kicker">New entry</span>
-              <h2>Log Hours</h2>
-            </div>
+      <section class="docs-page-section resource-section hours-form-section narrow-section" id="log-hours">
+        <div class="resource-section-heading">
+          <div>
+            <span class="resource-section-kicker">New entry</span>
+            <h2>Log Hours</h2>
           </div>
+        </div>
 
-          <form id="hoursForm" class="hours-form">
+        <form id="hoursForm" class="hours-form">
+          <label class="hours-field">
+            <span>Name</span>
+            <select id="personName" name="personName" required>
+              <option value="">Loading approved users...</option>
+            </select>
+          </label>
+
+          <label class="hours-field">
+            <span>PIN</span>
+            <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter your PIN" required>
+          </label>
+
+          <label class="hours-field">
+            <span>Activity</span>
+            <select id="activityType" name="activityType" required>
+              <option value="">Loading activities...</option>
+            </select>
+          </label>
+
+          <label class="hours-field">
+            <span>Date</span>
+            <input id="workDate" name="workDate" type="date" required>
+          </label>
+
+          <div class="hours-field-grid two-col">
             <label class="hours-field">
-              <span>Name</span>
-              <select id="personName" name="personName" required>
-                <option value="">Loading approved users...</option>
-              </select>
+              <span>Start time</span>
+              <input id="startTime" name="startTime" type="time" required>
             </label>
-
             <label class="hours-field">
-              <span>PIN</span>
-              <input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter your PIN" required>
-            </label>
-
-            <label class="hours-field">
-              <span>Date</span>
-              <input id="workDate" name="workDate" type="date" required>
-            </label>
-
-            <div class="hours-field-grid two-col">
-              <label class="hours-field">
-                <span>Start time</span>
-                <input id="startTime" name="startTime" type="time" required>
-              </label>
-
-              <label class="hours-field">
-                <span>End time</span>
-                <input id="endTime" name="endTime" type="time" required>
-              </label>
-            </div>
-
-            <label class="hours-field">
-              <span>Category / task</span>
-              <input id="task" name="task" type="text" placeholder="Build meeting, outreach, remote work...">
-            </label>
-
-            <label class="hours-field">
-              <span>Notes <em>optional</em></span>
-              <textarea id="notes" name="notes" rows="3" placeholder="Optional details"></textarea>
-            </label>
-
-            <div class="hours-summary-box" aria-live="polite">
-              <span>Calculated hours</span>
-              <strong id="calculatedHours">0.00</strong>
-            </div>
-
-            <div class="hours-form-actions">
-              <button type="submit" class="resource-button">Save Entry</button>
-            </div>
-            <p id="formMessage" class="message" aria-live="polite"></p>
-          </form>
-        </section>
-
-        <section class="docs-page-section resource-section hours-entries-section" id="recent-entries">
-          <div class="resource-section-heading entries-heading">
-            <div>
-              <span class="resource-section-kicker">Connected Google Sheet</span>
-              <h2>Recent Entries</h2>
-              <p class="section-note">Review the most recently loaded hour entries.</p>
-            </div>
-
-            <label class="hours-field filter-field">
-              <span>Filter by name</span>
-              <input id="nameFilter" type="text" placeholder="Optional">
+              <span>End time</span>
+              <input id="endTime" name="endTime" type="time" required>
             </label>
           </div>
 
-          <div class="hours-stat-grid compact-stats">
-            <article>
-              <span>Total entries</span>
-              <strong id="totalEntries">0</strong>
-            </article>
-            <article>
-              <span>Total hours</span>
-              <strong id="totalHours">0.00</strong>
-            </article>
+          <label class="hours-field">
+            <span>Notes <em>optional</em></span>
+            <textarea id="notes" name="notes" rows="3" placeholder="Optional details about what you worked on"></textarea>
+          </label>
+
+          <div class="hours-summary-box" aria-live="polite">
+            <span>Calculated hours</span>
+            <strong id="calculatedHours">0.00</strong>
           </div>
 
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Name</th>
-                  <th>Task</th>
-                  <th>Hours</th>
-                </tr>
-              </thead>
-              <tbody id="entriesBody">
-                <tr><td colspan="4" class="empty">No entries loaded yet.</td></tr>
-              </tbody>
-            </table>
+          <div class="hours-form-actions">
+            <button type="submit" class="resource-button">Save Entry</button>
           </div>
-        </section>
-      </div>
-
-      <iframe name="hiddenSubmitFrame" id="hiddenSubmitFrame" title="Hidden form submit target"></iframe>
+          <p id="formMessage" class="message" aria-live="polite"></p>
+        </form>
+      </section>
     </main>
 
     <footer class="hours-site-footer">
-      <div>
-        <strong>5041 CyBear Robotics</strong>
-        <span>Everyone has a place here.</span>
-      </div>
-      <p>Hours tracking supports program participation records, outreach documentation, and team operations.</p>
+      <div><strong>5041 CyBear Robotics</strong><span>Everyone has a place here.</span></div>
+      <p>Public reporting uses aggregate program totals and abbreviated participant names. Detailed student records are available only through the administrator view.</p>
     </footer>
 
     <script src="config.js"></script>

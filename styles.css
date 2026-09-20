@@ -74,8 +74,8 @@ select {
 }
 
 .hours-team-logo {
-  width: 150px;
-  height: 150px;
+  width: 86px;
+  height: 86px;
   object-fit: contain;
   flex: 0 0 auto;
 }
@@ -626,5 +626,152 @@ tbody tr:hover {
   .preset-row .resource-button {
     width: auto;
     flex: 1 1 140px;
+  }
+}
+
+
+/* =========================================================
+   Public dashboard + administrator additions
+   ========================================================= */
+.narrow-section {
+  max-width: 680px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.public-dashboard-grid,
+.admin-management-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  align-items: start;
+}
+
+.activity-total-list,
+.admin-list {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.activity-total-card {
+  padding: 0.9rem 1rem;
+  background: var(--cy-light);
+  border-left: 6px solid var(--cy-red);
+}
+
+.activity-total-card > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-family: "Droid Sans", Arial, sans-serif;
+}
+
+.activity-total-card > div:first-child span {
+  color: var(--cy-gray);
+  font-weight: 700;
+}
+
+.activity-bar {
+  height: 8px;
+  margin-top: 0.65rem;
+  background: #d7d7d7;
+  overflow: hidden;
+}
+
+.activity-bar span {
+  display: block;
+  height: 100%;
+  background: var(--cy-red);
+}
+
+.admin-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.admin-toolbar h2 {
+  margin: 4px 0 0;
+}
+
+.inline-admin-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.admin-list-row,
+.admin-user-card {
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--cy-border);
+  background: #fafafa;
+  font-family: "Droid Sans", Arial, sans-serif;
+}
+
+.admin-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin-list-row > div,
+.admin-user-main {
+  display: grid;
+  gap: 0.18rem;
+}
+
+.admin-list-row span,
+.admin-user-main span {
+  color: var(--cy-gray);
+  font-size: 0.82rem;
+}
+
+.admin-user-card {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.admin-user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font: 400 0.9rem/1.45 "Droid Sans", Arial, sans-serif;
+}
+
+.checkbox-row input {
+  width: auto;
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 900px) {
+  .public-dashboard-grid,
+  .admin-management-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .admin-toolbar,
+  .admin-list-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .inline-admin-form {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-user-actions .resource-button,
+  .admin-list-row .resource-button {
+    width: 100%;
   }
 }

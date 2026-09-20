@@ -1,216 +1,86 @@
 const config = window.HOURS_APP_CONFIG || {};
 const API_URL = String(config.API_URL || "").replace(/\/+$/, "");
-
-const reportForm = document.querySelector("#reportForm");
-const reportMessage = document.querySelector("#reportMessage");
-const refreshReportBtn = document.querySelector("#refreshReportBtn");
-const startDateEl = document.querySelector("#reportStartDate");
-const endDateEl = document.querySelector("#reportEndDate");
-const selectedRangeLabel = document.querySelector("#selectedRangeLabel");
-const approvedUserCount = document.querySelector("#approvedUserCount");
-const selectedEntryCount = document.querySelector("#selectedEntryCount");
-const selectedHoursTotal = document.querySelector("#selectedHoursTotal");
-const userTotalsBody = document.querySelector("#userTotalsBody");
+const form = document.querySelector("#reportForm");
+const message = document.querySelector("#reportMessage");
+const startEl = document.querySelector("#reportStartDate");
+const endEl = document.querySelector("#reportEndDate");
+const rangeLabel = document.querySelector("#selectedRangeLabel");
+const hoursEl = document.querySelector("#selectedHoursTotal");
+const entriesEl = document.querySelector("#selectedEntryCount");
+const areasEl = document.querySelector("#activityAreaCount");
 const leaderboardBody = document.querySelector("#leaderboardBody");
-const leaderboardRangeLabel = document.querySelector("#leaderboardRangeLabel");
-
-function setReportMessage(text, type = "") {
-  reportMessage.textContent = text;
-  reportMessage.className = `message ${type}`.trim();
-}
-
-function ensureConfigured() {
-  if (!API_URL || !API_URL.startsWith("https://")) {
-    setReportMessage("Add the Cloudflare API URL to config.js first.", "error");
-    return false;
-  }
-  return true;
-}
-
-async function apiFetch(path) {
-  const response = await fetch(`${API_URL}${path}`);
-  let data;
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error(`The API returned an invalid response (${response.status}).`);
-  }
-  if (!response.ok || data.ok === false) {
-    throw new Error(data.error || `Request failed (${response.status}).`);
-  }
-  return data;
-}
+const activityTotals = document.querySelector("#activityTotals");
 
 function toDateInputValue(date) {
   const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const local = new Date(copy.getTime() - copy.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
+  return new Date(copy.getTime() - copy.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
-
-function setDefaultDates() {
-  const today = new Date();
-  startDateEl.value = toDateInputValue(new Date(today.getFullYear(), today.getMonth(), 1));
-  endDateEl.value = toDateInputValue(today);
-}
-
-function setPresetRange(range) {
+function setRange(kind) {
   const today = new Date();
   let start = new Date(today);
-  if (range === "month") start = new Date(today.getFullYear(), today.getMonth(), 1);
-  else if (range === "30") start.setDate(today.getDate() - 30);
-  else if (range === "90") start.setDate(today.getDate() - 90);
-  startDateEl.value = toDateInputValue(start);
-  endDateEl.value = toDateInputValue(today);
-  loadSummary();
+  if (kind === "month") start = new Date(today.getFullYear(), today.getMonth(), 1);
+  else if (kind === "30") start.setDate(today.getDate() - 30);
+  else if (kind === "90") start.setDate(today.getDate() - 90);
+  else if (kind === "all") start = new Date(2000, 0, 1);
+  startEl.value = toDateInputValue(start);
+  endEl.value = toDateInputValue(today);
+  loadDashboard();
 }
-
-function aggregateUserTotals(users, entries) {
-  const map = new Map(users.map(name => [name, { personName: name, entries: 0, totalHours: 0, latestDate: "" }]));
-  for (const entry of entries) {
-    const name = entry.name || "";
-    if (!map.has(name)) map.set(name, { personName: name, entries: 0, totalHours: 0, latestDate: "" });
-    const user = map.get(name);
-    user.entries += 1;
-    user.totalHours += Number(entry.totalHours || 0);
-    if (!user.latestDate || String(entry.date) > user.latestDate) user.latestDate = String(entry.date || "");
-  }
-  return [...map.values()].map(user => ({ ...user, totalHours: Math.round(user.totalHours * 100) / 100 }));
+async function apiFetch(path) {
+  const response = await fetch(`${API_URL}${path}`);
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data || data.ok === false) throw new Error(data?.error || `Request failed (${response.status}).`);
+  return data;
 }
-
-function aggregateLeaderboard(entries) {
-  const map = new Map();
-  for (const entry of entries) {
-    const name = entry.name || "";
-    if (!name) continue;
-    if (!map.has(name)) map.set(name, { personName: name, entries: 0, totalHours: 0 });
-    const user = map.get(name);
-    user.entries += 1;
-    user.totalHours += Number(entry.totalHours || 0);
-  }
-  return [...map.values()]
-    .map(user => ({ ...user, totalHours: Math.round(user.totalHours * 100) / 100 }))
-    .sort((a, b) => b.totalHours - a.totalHours || a.personName.localeCompare(b.personName));
-}
-
-async function loadSummary() {
-  if (!ensureConfigured()) return;
-  if (!startDateEl.value || !endDateEl.value) {
-    setReportMessage("Choose a start date and end date.", "error");
+async function loadDashboard() {
+  if (!startEl.value || !endEl.value || startEl.value > endEl.value) {
+    message.textContent = "Choose a valid start and end date.";
+    message.className = "message error";
     return;
   }
-  if (startDateEl.value > endDateEl.value) {
-    setReportMessage("The start date must be before the end date.", "error");
-    return;
-  }
-
   try {
-    setReportMessage("Loading report...", "");
-    userTotalsBody.innerHTML = `<tr><td colspan="4" class="empty">Loading...</td></tr>`;
-    leaderboardBody.innerHTML = `<tr><td colspan="4" class="empty">Loading...</td></tr>`;
-
-    const today = new Date();
-    const leaderboardStartDate = new Date(today);
-    leaderboardStartDate.setDate(today.getDate() - 90);
-    const leaderboardStart = toDateInputValue(leaderboardStartDate);
-    const leaderboardEnd = toDateInputValue(today);
-
-    const selectedParams = new URLSearchParams({ start: startDateEl.value, end: endDateEl.value });
-    const leaderboardParams = new URLSearchParams({ start: leaderboardStart, end: leaderboardEnd });
-
-    const [usersData, selectedData, leaderboardData] = await Promise.all([
-      apiFetch("/users"),
-      apiFetch(`/report?${selectedParams.toString()}`),
-      apiFetch(`/report?${leaderboardParams.toString()}`)
-    ]);
-
-    const users = usersData.users || [];
-    const selectedEntries = selectedData.entries || [];
-    const leaderboardEntries = leaderboardData.entries || [];
-
-    renderSummary({
-      users: aggregateUserTotals(users, selectedEntries),
-      leaderboard: aggregateLeaderboard(leaderboardEntries),
-      startDate: startDateEl.value,
-      endDate: endDateEl.value,
-      leaderboardStart,
-      leaderboardEnd,
-      totalEntries: selectedEntries.length,
-      totalHours: selectedEntries.reduce((sum, entry) => sum + Number(entry.totalHours || 0), 0)
-    });
-
-    setReportMessage("Report loaded.", "success");
+    message.textContent = "Loading public dashboard...";
+    message.className = "message";
+    const params = new URLSearchParams({ start: startEl.value, end: endEl.value });
+    const data = await apiFetch(`/public/stats?${params}`);
+    rangeLabel.textContent = `${formatDate(startEl.value)} – ${formatDate(endEl.value)}`;
+    hoursEl.textContent = Number(data.totalHours || 0).toFixed(2);
+    entriesEl.textContent = Number(data.totalEntries || 0);
+    areasEl.textContent = (data.categoryTotals || []).length;
+    renderLeaderboard(data.leaderboard || []);
+    renderActivities(data.categoryTotals || []);
+    message.textContent = "Dashboard updated.";
+    message.className = "message success";
   } catch (error) {
-    setReportMessage(error.message, "error");
-    userTotalsBody.innerHTML = `<tr><td colspan="4" class="empty">${escapeHtml(error.message)}</td></tr>`;
-    leaderboardBody.innerHTML = `<tr><td colspan="4" class="empty">${escapeHtml(error.message)}</td></tr>`;
+    message.textContent = error.message;
+    message.className = "message error";
   }
 }
-
-function renderSummary(data) {
-  const users = data.users || [];
-  const leaderboard = data.leaderboard || [];
-  selectedRangeLabel.textContent = `${formatDisplayDate(data.startDate)} – ${formatDisplayDate(data.endDate)}`;
-  approvedUserCount.textContent = users.length;
-  selectedEntryCount.textContent = Number(data.totalEntries || 0);
-  selectedHoursTotal.textContent = Number(data.totalHours || 0).toFixed(2);
-  leaderboardRangeLabel.textContent = `${formatDisplayDate(data.leaderboardStart)} – ${formatDisplayDate(data.leaderboardEnd)}`;
-  renderUserTotals(users);
-  renderLeaderboard(leaderboard);
-}
-
-function renderUserTotals(users) {
-  if (!users.length) {
-    userTotalsBody.innerHTML = `<tr><td colspan="4" class="empty">No approved users found.</td></tr>`;
+function renderLeaderboard(rows) {
+  if (!rows.length) {
+    leaderboardBody.innerHTML = `<tr><td colspan="3" class="empty">No public leaderboard hours in this range.</td></tr>`;
     return;
   }
-  userTotalsBody.innerHTML = users.map(user => `
-    <tr>
-      <td><strong>${escapeHtml(user.personName)}</strong></td>
-      <td>${Number(user.entries || 0)}</td>
-      <td>${Number(user.totalHours || 0).toFixed(2)}</td>
-      <td>${escapeHtml(user.latestDate || "—")}</td>
-    </tr>
-  `).join("");
+  leaderboardBody.innerHTML = rows.map((row, i) => `<tr class="${i < 3 ? "leaderboard-top" : ""}"><td><span class="rank-badge">${i + 1}</span></td><td><strong>${escapeHtml(row.displayName)}</strong></td><td>${Number(row.totalHours || 0).toFixed(2)}</td></tr>`).join("");
 }
-
-function renderLeaderboard(users) {
-  if (!users.length) {
-    leaderboardBody.innerHTML = `<tr><td colspan="4" class="empty">No hours recorded in the last 90 days.</td></tr>`;
+function renderActivities(rows) {
+  if (!rows.length) {
+    activityTotals.innerHTML = `<p class="empty">No activity hours in this range.</p>`;
     return;
   }
-  leaderboardBody.innerHTML = users.map((user, index) => `
-    <tr class="${index < 3 ? "leaderboard-top" : ""}">
-      <td><span class="rank-badge">${index + 1}</span></td>
-      <td><strong>${escapeHtml(user.personName)}</strong></td>
-      <td>${Number(user.entries || 0)}</td>
-      <td>${Number(user.totalHours || 0).toFixed(2)}</td>
-    </tr>
-  `).join("");
+  const max = Math.max(...rows.map(r => Number(r.totalHours || 0)), 1);
+  activityTotals.innerHTML = rows.map(row => {
+    const pct = Math.max(2, Math.round(Number(row.totalHours || 0) / max * 100));
+    return `<article class="activity-total-card"><div><strong>${escapeHtml(row.activity)}</strong><span>${Number(row.totalHours || 0).toFixed(2)} hours</span></div><div class="activity-bar"><span style="width:${pct}%"></span></div></article>`;
+  }).join("");
 }
-
-function formatDisplayDate(value) {
-  if (!value) return "";
-  const parts = String(value).split("-");
-  return parts.length === 3 ? `${parts[1]}/${parts[2]}/${parts[0]}` : value;
+function formatDate(value) {
+  const p = String(value).split("-");
+  return p.length === 3 ? `${p[1]}/${p[2]}/${p[0]}` : value;
 }
-
 function escapeHtml(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
+  return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
 }
-
-reportForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  loadSummary();
-});
-refreshReportBtn.addEventListener("click", loadSummary);
-document.querySelectorAll("[data-range]").forEach(button => {
-  button.addEventListener("click", () => setPresetRange(button.dataset.range));
-});
-
-setDefaultDates();
-loadSummary();
+form.addEventListener("submit", e => { e.preventDefault(); loadDashboard(); });
+document.querySelectorAll("[data-range]").forEach(btn => btn.addEventListener("click", () => setRange(btn.dataset.range)));
+setRange("90");
