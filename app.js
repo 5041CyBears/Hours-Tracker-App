@@ -1,6 +1,5 @@
 const config = window.HOURS_APP_CONFIG || {};
-const SCRIPT_URL = config.SCRIPT_URL;
-const APP_TOKEN = config.APP_TOKEN || "";
+const API_URL = String(config.API_URL || "").replace(/\/+$/, "");
 
 const form = document.querySelector("#hoursForm");
 const formMessage = document.querySelector("#formMessage");
@@ -32,16 +31,11 @@ function calculateHours() {
   const date = fields.workDate.value || "2000-01-01";
   const start = fields.startTime.value;
   const end = fields.endTime.value;
-
   if (!start || !end) return 0;
 
   const startDate = new Date(`${date}T${start}`);
   let endDate = new Date(`${date}T${end}`);
-
-  // Allows overnight shifts, such as 10:00 PM to 2:00 AM.
-  if (endDate < startDate) {
-    endDate.setDate(endDate.getDate() + 1);
-  }
+  if (endDate < startDate) endDate.setDate(endDate.getDate() + 1);
 
   const diffMinutes = (endDate - startDate) / 60000;
   return Math.max(0, diffMinutes / 60);
@@ -56,30 +50,34 @@ function updateCalculatedHours() {
 });
 
 function ensureConfigured() {
-  if (!SCRIPT_URL || SCRIPT_URL.includes("PASTE_YOUR")) {
-    setMessage("Add your Google Apps Script web app URL to config.js first.", "error");
+  if (!API_URL || !API_URL.startsWith("https://")) {
+    setMessage("Add the Cloudflare API URL to config.js first.", "error");
     return false;
   }
   return true;
 }
 
-function buildHiddenPostForm(data) {
-  const hiddenForm = document.createElement("form");
-  hiddenForm.method = "POST";
-  hiddenForm.action = SCRIPT_URL;
-  hiddenForm.target = "hiddenSubmitFrame";
-  hiddenForm.style.display = "none";
-
-  Object.entries(data).forEach(([key, value]) => {
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.name = key;
-    input.value = value ?? "";
-    hiddenForm.appendChild(input);
+async function apiFetch(path, options = {}) {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {})
+    }
   });
 
-  document.body.appendChild(hiddenForm);
-  return hiddenForm;
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(`The API returned an invalid response (${response.status}).`);
+  }
+
+  if (!response.ok || data.ok === false) {
+    throw new Error(data.error || `Request failed (${response.status}).`);
+  }
+
+  return data;
 }
 
 form.addEventListener("submit", async (event) => {
@@ -91,51 +89,42 @@ form.addEventListener("submit", async (event) => {
     showPopup("Check the start time and end time.", "error");
     return;
   }
-
   if (!fields.personName.value) {
     showPopup("Choose an approved user.", "error");
     return;
   }
-
   if (!fields.pin.value.trim()) {
     showPopup("Enter your PIN.", "error");
     return;
   }
 
   const data = {
-    action: "save",
-    token: APP_TOKEN,
-    personName: fields.personName.value.trim(),
+    name: fields.personName.value.trim(),
     pin: fields.pin.value.trim(),
-    workDate: fields.workDate.value,
+    date: fields.workDate.value,
     startTime: fields.startTime.value,
     endTime: fields.endTime.value,
     task: fields.task.value.trim(),
-    notes: fields.notes.value.trim(),
-    totalHours: hours.toFixed(2),
-    createdAt: new Date().toISOString()
+    notes: fields.notes.value.trim()
   };
-
-  const params = new URLSearchParams(data);
 
   try {
     setMessage("Submitting entry...", "");
-    const result = await loadJsonp(`${SCRIPT_URL}?${params.toString()}`);
+    const result = await apiFetch("/hours", {
+      method: "POST",
+      body: JSON.stringify(data)
+    });
 
-    if (!result.ok) {
-      throw new Error(result.error || "Could not save the entry.");
-    }
-
-    const successMessage = result.message || `Hours submitted for ${data.personName}.`;
+    const submittedHours = Number(result.totalHours ?? hours).toFixed(2);
+    const successMessage = result.message || `Hours submitted for ${data.name}.`;
     setMessage(successMessage, "success");
-    showPopup(`${successMessage}\n\nDate: ${data.workDate}\nHours: ${data.totalHours}`, "success");
+    showPopup(`${successMessage}\n\nDate: ${data.date}\nHours: ${submittedHours}`, "success");
 
     const selectedName = fields.personName.value;
     form.reset();
     fields.personName.value = selectedName;
     fields.workDate.valueAsDate = new Date();
     updateCalculatedHours();
-
     await loadEntries();
   } catch (error) {
     setMessage(error.message, "error");
@@ -144,61 +133,14 @@ form.addEventListener("submit", async (event) => {
 });
 
 function showPopup(message, type = "") {
-  if (type === "error") {
-    window.alert(`Error: ${message}`);
-    return;
-  }
-
-  window.alert(message);
-}
-
-function loadJsonp(url) {
-  return new Promise((resolve, reject) => {
-    const callbackName = `hoursTrackerCallback_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
-    const script = document.createElement("script");
-    const timeout = setTimeout(() => {
-      cleanup();
-      reject(new Error("The request timed out."));
-    }, 10000);
-
-    function cleanup() {
-      clearTimeout(timeout);
-      delete window[callbackName];
-      script.remove();
-    }
-
-    window[callbackName] = (data) => {
-      cleanup();
-      resolve(data);
-    };
-
-    script.onerror = () => {
-      cleanup();
-      reject(new Error("Could not load data from the spreadsheet."));
-    };
-
-    const separator = url.includes("?") ? "&" : "?";
-    script.src = `${url}${separator}callback=${encodeURIComponent(callbackName)}`;
-    document.body.appendChild(script);
-  });
+  window.alert(type === "error" ? `Error: ${message}` : message);
 }
 
 async function loadApprovedUsers() {
   if (!ensureConfigured()) return;
-
-  const params = new URLSearchParams({
-    action: "users",
-    token: APP_TOKEN
-  });
-
   try {
     fields.personName.innerHTML = `<option value="">Loading approved users...</option>`;
-    const data = await loadJsonp(`${SCRIPT_URL}?${params.toString()}`);
-
-    if (!data.ok) {
-      throw new Error(data.error || "Unknown error");
-    }
-
+    const data = await apiFetch("/users");
     renderApprovedUsers(data.users || []);
   } catch (error) {
     fields.personName.innerHTML = `<option value="">Could not load approved users</option>`;
@@ -209,7 +151,7 @@ async function loadApprovedUsers() {
 function renderApprovedUsers(users) {
   if (!users.length) {
     fields.personName.innerHTML = `<option value="">No approved users found</option>`;
-    setMessage("Add names and PINs to the ApprovedUsers sheet.", "error");
+    setMessage("No active users are configured in the Hours Tracker database.", "error");
     return;
   }
 
@@ -219,27 +161,23 @@ function renderApprovedUsers(users) {
   ].join("");
 }
 
+function todayIso() {
+  const today = new Date();
+  const local = new Date(today.getTime() - today.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
 async function loadEntries() {
   if (!ensureConfigured()) return;
 
   const filter = nameFilter.value.trim();
-  const params = new URLSearchParams({
-    action: "list",
-    token: APP_TOKEN,
-    limit: "50"
-  });
-
-  if (filter) params.set("personName", filter);
+  const params = new URLSearchParams({ start: "2000-01-01", end: todayIso() });
+  if (filter) params.set("name", filter);
 
   try {
     entriesBody.innerHTML = `<tr><td colspan="4" class="empty">Loading...</td></tr>`;
-    const data = await loadJsonp(`${SCRIPT_URL}?${params.toString()}`);
-
-    if (!data.ok) {
-      throw new Error(data.error || "Unknown error");
-    }
-
-    renderEntries(data.entries || []);
+    const data = await apiFetch(`/report?${params.toString()}`);
+    renderEntries((data.entries || []).slice(0, 50));
   } catch (error) {
     entriesBody.innerHTML = `<tr><td colspan="4" class="empty">${escapeHtml(error.message)}</td></tr>`;
   }
@@ -257,11 +195,12 @@ function renderEntries(entries) {
 
   entriesBody.innerHTML = entries.map((entry) => `
     <tr>
-      <td>${escapeHtml(entry.workDate || "")}</td>
-      <td>${escapeHtml(entry.personName || "")}</td>
+      <td>${escapeHtml(entry.date || "")}</td>
+      <td>${escapeHtml(entry.name || "")}</td>
       <td>
         <strong>${escapeHtml(entry.task || "General")}</strong><br />
-        </td>
+        <span class="muted small">${escapeHtml(entry.startTime || "")}–${escapeHtml(entry.endTime || "")}</span>
+      </td>
       <td>${Number(entry.totalHours || 0).toFixed(2)}</td>
     </tr>
   `).join("");
