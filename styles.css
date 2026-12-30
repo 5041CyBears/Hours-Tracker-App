@@ -105,6 +105,25 @@ select {
   font: 700 0.92rem/1.25 "Droid Sans", Arial, sans-serif;
 }
 
+/* Same link as the top right of the training site. */
+.home-return {
+  flex: none;
+  margin-left: auto;
+  padding: 10px 0;
+  color: #fff;
+  font: 700 1rem "Droid Sans", Arial, sans-serif;
+  white-space: nowrap;
+}
+
+.home-return:hover {
+  text-decoration-thickness: 3px;
+}
+
+.home-return:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
 .hours-header-stripe {
   position: absolute;
   left: 0;
@@ -570,8 +589,21 @@ tbody tr:hover {
 @media (max-width: 680px) {
   .hours-header-inner {
     width: min(100% - 24px, 1120px);
-    gap: 12px;
-    padding: 14px 0;
+    gap: 0 12px;
+    padding: 4px 0 14px;
+    flex-wrap: wrap;
+  }
+
+  /* The page titles are long, so on a phone the link gets its own line above them. */
+  .home-return {
+    order: -1;
+    width: 100%;
+    font-size: 0.9rem;
+    text-align: right;
+  }
+
+  .hours-header-copy {
+    flex: 1;
   }
 
   .hours-team-logo {
